@@ -4,11 +4,15 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { ListPlugin } from '@lexical/react/LexicalListPlugin'; // 👈 NEW
+import { ListPlugin } from '@lexical/react/LexicalListPlugin';
+import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import { useEffect } from 'react';
-import type { EditorState, LexicalEditor } from 'lexical'; 
-import { HeadingNode } from '@lexical/rich-text'; 
-import { ListNode, ListItemNode } from '@lexical/list'; // 👈 NEW
+import type { EditorState, LexicalEditor } from 'lexical';
+import { HeadingNode } from '@lexical/rich-text';
+import { ListNode, ListItemNode } from '@lexical/list';
+import { TableNode, TableCellNode, TableRowNode } from '@lexical/table';
+import { EquationNode } from './EquationNode';
+import { ImageNode } from './ImageNode';
 
 function OnChangePlugin({ onChange }: { onChange: (editorState: EditorState, editor: LexicalEditor) => void }) {
   const [editor] = useLexicalComposerContext();
@@ -23,7 +27,7 @@ function OnChangePlugin({ onChange }: { onChange: (editorState: EditorState, edi
 export default function Editor({ onEditorChange }: { onEditorChange: (editorState: EditorState, editor: LexicalEditor) => void }) {
   const initialConfig = {
     namespace: 'SmartLatexEditor',
-    nodes: [HeadingNode, ListNode, ListItemNode], // 👈 REGISTERED LIST NODES
+    nodes: [HeadingNode, ListNode, ListItemNode, TableNode, TableCellNode, TableRowNode, EquationNode, ImageNode],
     theme: {
       paragraph: 'editor-paragraph',
       list: {
@@ -32,7 +36,10 @@ export default function Editor({ onEditorChange }: { onEditorChange: (editorStat
         listitem: 'editor-listitem',
       },
       text: { bold: 'editor-text-bold', italic: 'editor-text-italic', underline: 'editor-text-underline' },
-      heading: { h1: 'editor-heading-h1', h2: 'editor-heading-h2' }
+      heading: { h1: 'editor-heading-h1', h2: 'editor-heading-h2' },
+      table: 'editor-table',
+      tableCell: 'editor-table-cell',
+      tableCellHeader: 'editor-table-cell-header',
     },
     onError: (error: Error) => console.error(error),
   };
@@ -47,7 +54,8 @@ export default function Editor({ onEditorChange }: { onEditorChange: (editorStat
         />
       </div>
       <HistoryPlugin />
-      <ListPlugin /> {/* 👈 ACTIVATED LISTS */}
+      <ListPlugin />
+      <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} />
       <OnChangePlugin onChange={onEditorChange} />
     </LexicalComposer>
   );

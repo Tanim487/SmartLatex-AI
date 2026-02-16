@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import Editor from './components/Editor';
 import { $getRoot, $getSelection, type EditorState, type LexicalEditor, FORMAT_TEXT_COMMAND, FORMAT_ELEMENT_COMMAND, $isRangeSelection, $createParagraphNode, $createTextNode } from 'lexical';
-import { $setBlocksType, $patchStyleText } from '@lexical/selection'; 
+import { $setBlocksType, $patchStyleText } from '@lexical/selection';
 import { $createHeadingNode, type HeadingTagType, $isHeadingNode } from '@lexical/rich-text';
 import { INSERT_UNORDERED_LIST_COMMAND, INSERT_ORDERED_LIST_COMMAND } from '@lexical/list';
 import { INSERT_TABLE_COMMAND } from '@lexical/table';
+import { $createEquationNode } from './components/EquationNode';
+import { $createImageNode } from './components/ImageNode';
 
 function App() {
   const [syncStatus, setSyncStatus] = useState<string>("Ready");
@@ -69,7 +71,33 @@ function App() {
     });
   };
 
-  // --- VISUAL PLACEHOLDER LOGIC (No raw code in the visual editor!) ---
+  const insertEquation = () => {
+    const equation = prompt('Enter LaTeX equation (e.g., E = mc^2):', 'E = mc^2');
+    if (equation) {
+      activeEditor?.update(() => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          const equationNode = $createEquationNode(equation);
+          selection.insertNodes([equationNode]);
+        }
+      });
+    }
+  };
+
+  const insertImage = () => {
+    const src = prompt('Enter image URL:', 'https://via.placeholder.com/400x300');
+    const altText = prompt('Enter image caption:', 'Figure 1');
+    if (src) {
+      activeEditor?.update(() => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          const imageNode = $createImageNode(src, altText || 'Image', 400);
+          selection.insertNodes([imageNode]);
+        }
+      });
+    }
+  };
+
   const insertVisualBlock = (text: string, align: 'left' | 'center' | 'right' = 'center') => {
     activeEditor?.update(() => {
       const selection = $getSelection();
@@ -121,12 +149,44 @@ function App() {
   // --- LATEX COMPILER (Combines Metadata + Body for the Right Panel) ---
   const generateLatexPreview = () => {
     let code = `% Your automatically generated LaTeX\n\\documentclass{${docConfig.docClass}}\n\\usepackage{graphicx}\n\\usepackage{amsmath}\n`;
-    if (docConfig.hasTitle) code += `\n\\title{My Research Thesis}\n\\author{Author Name}\n\\maketitle\n`;
-    if (docConfig.hasToc) code += `\n\\tableofcontents\n`;
+    if (docConfig.hasTitle) code += `\n\\title{My Research Thesis}\n\\author{Author Name}\n\\date{\\today}\n`;
     code += `\n\\begin{document}\n\n`;
+    if (docConfig.hasTitle) code += `\\maketitle\n\n`;
+    if (docConfig.hasToc) code += `\\tableofcontents\n\\newpage\n\n`;
     code += latexBody || "% Write in the visual editor to generate body content...";
     code += `\n\n\\end{document}`;
     return code;
+  };
+
+  const handleDownloadPDF = async () => {
+    try {
+      setSyncStatus("Generating PDF...");
+      const res = await fetch("http://localhost:8000/api/export/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ docConfig })
+      });
+
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'document.pdf';
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        setSyncStatus("Ready");
+      } else {
+        const errorData = await res.json();
+        alert(`PDF Generation Failed: ${errorData.message}`);
+        setSyncStatus("Ready");
+      }
+    } catch (error) {
+      alert('Failed to generate PDF. Make sure the backend is running and pdflatex is installed.');
+      setSyncStatus("Offline");
+    }
   };
 
   return (
@@ -135,7 +195,7 @@ function App() {
         <div style={styles.logo}>Σ SmartLatexAI</div>
         <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
           <div style={styles.statusText}>{syncStatus.toUpperCase()}</div>
-          <button style={styles.primaryBtn}>Download PDF</button>
+          <button style={styles.primaryBtn} onClick={handleDownloadPDF}>Download PDF</button>
         </div>
       </header>
 
@@ -183,9 +243,9 @@ function App() {
                 <div style={styles.sidebarSection}>
                   <h3 style={styles.sectionTitle}>Visual Elements</h3>
                   <div style={styles.iconGrid}>
-                    <button title="Insert Image" style={styles.iconBtn} onClick={() => insertVisualBlock('🖼️ [Image Placeholder: upload.png]')}><span>🖼️</span></button>
+                    <button title="Insert Image" style={styles.iconBtn} onClick={insertImage}><span>🖼️</span></button>
                     <button title="Insert Visual Table" style={styles.iconBtn} onClick={() => activeEditor?.dispatchCommand(INSERT_TABLE_COMMAND, { columns: "3", rows: "3", includeHeaders: true })}><span>📊</span></button>
-                    <button title="Insert Equation" style={styles.iconBtn} onClick={() => insertVisualBlock('∑ E = mc²')}><span>∑</span></button>
+                    <button title="Insert Equation" style={styles.iconBtn} onClick={insertEquation}><span>∑</span></button>
                     <button title="Bullet List" style={styles.iconBtn} onClick={() => toggleList('bullet')}><span>•</span></button>
                     <button title="Number List" style={styles.iconBtn} onClick={() => toggleList('number')}><span>1.</span></button>
                   </div>
