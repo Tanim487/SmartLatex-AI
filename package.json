@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@lexical/selection": "^0.40.0"
+  }
+}

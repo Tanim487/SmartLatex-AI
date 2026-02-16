@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartLatexAI - Tri-Pane Workspace</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0b0e14;
+            color: #d1d5db;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Logic for Menu Switching */
+        input[type="radio"] { display: none; }
+
+        /* 1. Header (Logo Only) */
+        header {
+            background-color: #0d1117;
+            padding: 15px 20px;
+            border-bottom: 1px solid #30363d;
+            flex-shrink: 0;
+        }
+        .logo { 
+            font-weight: bold; 
+            color: #ffffff; 
+            font-size: 1.4rem; 
+        }
+
+        /* 2. Menu Bar */
+        .menu-bar {
+            background-color: #0d1117;
+            border-bottom: 1px solid #30363d;
+            display: flex;
+            padding: 0 20px;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .menu-bar label {
+            padding: 10px 18px;
+            cursor: pointer;
+            color: #8b949e;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+        .menu-bar label:hover { 
+            background: #161b22; 
+            color: #c9d1d9; 
+        }
+
+        /* Active Menu Styling */
+        #tab-home:checked ~ .menu-bar label[for="tab-home"],
+        #tab-insert:checked ~ .menu-bar label[for="tab-insert"],
+        #tab-layout:checked ~ .menu-bar label[for="tab-layout"],
+        #tab-reference:checked ~ .menu-bar label[for="tab-reference"],
+        #tab-setup:checked ~ .menu-bar label[for="tab-setup"] {
+            color: white;
+            background: #161b22;
+            border-bottom: 2px solid #58a6ff;
+        }
+
+        /* 3. Main Workspace (Tri-Pane Grid) */
+        /* 2fr = 20% (1/5), 5fr = 50% (2.5/5), 3fr = 30% (1.5/5) */
+        .workspace { 
+            display: grid; 
+            grid-template-columns: 2fr 5fr 3fr; 
+            flex: 1; 
+            gap: 15px;
+            padding: 15px;
+            overflow: hidden; 
+            background: #0b0e14;
+        }
+
+        /* Editor Containers (Shared Styles for all 3 panes) */
+        .pane {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            background-color: #0d1117;
+            overflow: hidden;
+        }
+        .pane-label {
+            background-color: #161b22;
+            padding: 8px 15px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #8b949e;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #30363d;
+            flex-shrink: 0;
+        }
+        .pane-content {
+            flex: 1;
+            overflow-y: auto;
+            outline: none;
+        }
+
+        /* Pane 1: Toolbox Specifics */
+        .toolbox-scroll { padding: 15px; }
+        .toolbox-content { display: none; flex-direction: column; gap: 24px; }
+        
+        #tab-home:checked ~ .workspace #content-home,
+        #tab-insert:checked ~ .workspace #content-insert,
+        #tab-layout:checked ~ .workspace #content-layout,
+        #tab-reference:checked ~ .workspace #content-reference,
+        #tab-setup:checked ~ .workspace #content-setup { 
+            display: flex; 
+        }
+
+        .sidebar-section h3 { 
+            font-size: 11px; 
+            text-transform: uppercase; 
+            color: #8b949e; 
+            margin-bottom: 10px; 
+            border-bottom: 1px solid #30363d;
+            padding-bottom: 4px;
+        }
+        .tool-list { display: grid; grid-template-columns: 1fr; gap: 6px; }
+        .tool-item {
+            background: #161b22;
+            border: 1px solid #30363d;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            color: #c9d1d9;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tool-item:hover { background: #30363d; border-color: #8b949e; }
+        .tool-item code { 
+            color: #79c0ff; 
+            font-family: 'Courier New', Courier, monospace; 
+            background: #0b0e14;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        /* Pane 2: Document Editor Specifics */
+        #doc-area {
+            background-color: #ffffff;
+            color: #1f2328;
+            padding: 50px;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 16px;
+            line-height: 1.6;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+        }
+
+        /* Pane 3: Latex Editor Specifics */
+        #latex-area {
+            padding: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            color: #79c0ff;
+            line-height: 1.5;
+            background-color: #0b0e14;
+        }
+
+    </style>
+</head>
+<body>
+
+    <input type="radio" name="nav" id="tab-home" checked>
+    <input type="radio" name="nav" id="tab-insert">
+    <input type="radio" name="nav" id="tab-layout">
+    <input type="radio" name="nav" id="tab-reference">
+    <input type="radio" name="nav" id="tab-setup">
+
+    <header>
+        <div class="logo">Σ SmartLatexAI</div>
+    </header>
+
+    <div class="menu-bar">
+        <label for="tab-home">Home</label>
+        <label for="tab-insert">Insert</label>
+        <label for="tab-layout">Layout</label>
+        <label for="tab-reference">Reference</label>
+        <label for="tab-setup">Setup</label>
+    </div>
+
+    <div class="workspace">
+        
+        <aside class="pane">
+            <div class="pane-label">Toolbox</div>
+            <div class="pane-content toolbox-scroll">
+                
+                <div id="content-home" class="toolbox-content">
+                    <div class="sidebar-section">
+                        <h3>Font Styles</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>\textbf</code> Bold</button>
+                            <button class="tool-item"><code>\textit</code> Italic</button>
+                            <button class="tool-item"><code>\underline</code> Underline</button>
+                        </div>
+                    </div>
+                    <div class="sidebar-section">
+                        <h3>Text Sizes</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>\tiny</code> Tiny</button>
+                            <button class="tool-item"><code>\small</code> Small</button>
+                            <button class="tool-item"><code>\large</code> Large</button>
+                            <button class="tool-item"><code>\huge</code> Huge</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="content-insert" class="toolbox-content">
+                    <div class="sidebar-section">
+                        <h3>Environments</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>figure</code> Image</button>
+                            <button class="tool-item"><code>table</code> Table</button>
+                            <button class="tool-item"><code>itemize</code> Bullet List</button>
+                        </div>
+                    </div>
+                    <div class="sidebar-section">
+                        <h3>Mathematics</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>equation</code> Eq Block</button>
+                            <button class="tool-item"><code>\frac</code> Fraction</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="content-layout" class="toolbox-content">
+                    <div class="sidebar-section">
+                        <h3>Structure</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>\section</code> Section</button>
+                            <button class="tool-item"><code>\subsection</code> Subsection</button>
+                            <button class="tool-item"><code>\newpage</code> Page Break</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="content-reference" class="toolbox-content">
+                    <div class="sidebar-section">
+                        <h3>Navigation</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>\tableofcontents</code> TOC</button>
+                            <button class="tool-item"><code>\cite</code> Citation</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="content-setup" class="toolbox-content">
+                    <div class="sidebar-section">
+                        <h3>Document</h3>
+                        <div class="tool-list">
+                            <button class="tool-item"><code>\documentclass</code> Doc Type</button>
+                            <button class="tool-item"><code>\maketitle</code> Title Page</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <main class="pane">
+            <div class="pane-label">Document Editor</div>
+            <div id="doc-area" class="pane-content" contenteditable="true">
+                <h1 style="text-align: center;">Untitled Document</h1>
+                <p style="text-align: center; color: #666;">Start typing here...</p>
+                <p>This middle panel acts as the WYSIWYG editor taking up 50% of the screen width.</p>
+            </div>
+        </main>
+
+        <aside class="pane">
+            <div class="pane-label">Latex Editor</div>
+            <div id="latex-area" class="pane-content" contenteditable="true">
+% Your raw LaTeX code here
+\documentclass{article}
+\begin{document}
+
+\section{Introduction}
+This right panel acts as the code editor taking up 30% of the screen width.
+
+\end{document}
+            </div>
+        </aside>
+
+    </div>
+
+</body>
+</html>
